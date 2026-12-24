@@ -47,6 +47,9 @@ unsetopt INC_APPEND_HISTORY
 # 保留插件默认忽略列表，避免包装器在 Tab 执行前清空 POSTDISPLAY。
 (( ${ZSH_AUTOSUGGEST_IGNORE_WIDGETS[(Ie)user-complete]} )) ||
     ZSH_AUTOSUGGEST_IGNORE_WIDGETS+=(user-complete)
+# 粘贴会改变输入内容，清除粘贴前的历史建议，避免 Tab 再次插入。
+(( ${ZSH_AUTOSUGGEST_CLEAR_WIDGETS[(Ie)bracketed-paste]} )) ||
+    ZSH_AUTOSUGGEST_CLEAR_WIDGETS+=(bracketed-paste)
 
 # 自定义别名
 if (( $+functions[vsplit_tab] && $+functions[split_tab] )); then
