@@ -34,7 +34,7 @@ plugins=(
 # autosuggestions 补全部分的颜色（淡灰色）
 # 可选值: fg=8(深灰/默认)  fg=240(暗灰)  fg=244(中灰)  fg=248(浅灰)
 #        fg=6(暗青)  fg=4(暗蓝)  fg=5(暗紫)
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=240'
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244,bold'
 
 source "$ZSH/oh-my-zsh.sh"
 
@@ -50,6 +50,15 @@ unsetopt INC_APPEND_HISTORY
 # 粘贴会改变输入内容，清除粘贴前的历史建议，避免 Tab 再次插入。
 (( ${ZSH_AUTOSUGGEST_CLEAR_WIDGETS[(Ie)bracketed-paste]} )) ||
     ZSH_AUTOSUGGEST_CLEAR_WIDGETS+=(bracketed-paste)
+
+# 语法高亮可能在异步建议返回后重置颜色。重绘前只补回未接受路径的灰色。
+_cd_suggestion_highlight() {
+    [[ $BUFFER == [[:space:]]#cd[[:space:]]* && -n $POSTDISPLAY ]] || return 0
+    local style="$#BUFFER $(( $#BUFFER + $#POSTDISPLAY )) $ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE"
+    (( ${region_highlight[(Ie)$style]} )) || region_highlight+=("$style")
+}
+autoload -Uz add-zle-hook-widget
+add-zle-hook-widget line-pre-redraw _cd_suggestion_highlight
 
 # 自定义别名
 if (( $+functions[vsplit_tab] && $+functions[split_tab] )); then
@@ -80,8 +89,8 @@ bindkey '^r' history-incremental-search-backward
 # vi 模式下恢复 bash/emacs 习惯快捷键
 # 光标移动
 bindkey '^a' beginning-of-line      # Ctrl-a 行首（增量搜索中可退出搜索）
-bindkey '^e' end-of-line            # Ctrl-e 行尾（增量搜索中可退出搜索）
-bindkey '^f' forward-char           # Ctrl-f 前进一字符
+bindkey '^e' .end-of-line           # Ctrl-e 到已输入文本末尾，不接受灰色建议
+bindkey '^f' .forward-char          # Ctrl-f 仅移动光标，右方向键接受建议
 bindkey '^b' backward-char          # Ctrl-b 后退一字符
 bindkey '^[f' forward-word          # Alt-f 前进一词
 bindkey '^[b' backward-word         # Alt-b 后退一词
@@ -126,9 +135,23 @@ zstyle ':completion:*:-tilde-:*' group-order 'named-directories' 'path-directori
 
 ## {{{ 空行(光标在行首)补全 "cd "
 user-complete(){
-    # 如果有 autosuggestion，Tab 接受建议
+    # cd 的历史路径每次只接受一级，右方向键仍接受整条建议。
     if [[ -n "$POSTDISPLAY" && $CURSOR -eq ${#BUFFER} ]]; then
-        zle autosuggest-accept
+        if [[ $BUFFER == [[:space:]]#cd[[:space:]]* ]]; then
+            local suggestion="$BUFFER$POSTDISPLAY"
+            local level='^/*(\\.|[^/[:space:];&|<>])+/*'
+            if [[ $POSTDISPLAY == /* && $BUFFER != *[[:space:]] ]]; then
+                LBUFFER+=/
+            elif [[ $POSTDISPLAY =~ $level ]]; then
+                LBUFFER+=$MATCH
+            else
+                zle expand-or-complete
+                return
+            fi
+            zle autosuggest-suggest -- "$suggestion"
+        else
+            zle autosuggest-accept
+        fi
         return
     fi
     case $BUFFER in
