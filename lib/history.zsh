@@ -42,10 +42,8 @@ esac
 ## History command configuration
 setopt extended_history       # 为历史纪录中的命令添加时间戳
 setopt hist_expire_dups_first # delete duplicates first when HISTFILE size exceeds HISTSIZE
-setopt hist_ignore_dups       # 如果连续输入的命令相同，历史纪录中只保留一个
 setopt hist_ignore_space      # 在命令前添加空格，不将此命令添加到纪录文件中
 setopt hist_verify            # show command with history expansion to user before running it
-setopt inc_append_history     # 以附加的方式写入历史纪录
 setopt share_history          # share command history data
 setopt hist_reduce_blanks     # Remove blank lines from history
 setopt hist_ignore_all_dups   # Remove all duplicates from history
